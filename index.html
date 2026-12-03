@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 윤리 아케이드 · 복제 경보</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --mint: #78ffcf;
+    --pink: #ff7fa8;
+    --gold: #ffe387;
+    --line: #3b4d78;
+    --muted: #b3c1e1;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    color: #f3f6ff;
+    background: radial-gradient(ellipse at top, #2a3867, #090e1f 70%);
+    font: 16px system-ui, sans-serif;
+  }
+  main { max-width: 1000px; margin: auto; padding: 22px 14px; }
+  header, .controls { display: flex; align-items: center; gap: 8px; }
+  header { justify-content: space-between; flex-wrap: wrap; margin-bottom: 12px; }
+  header strong, .hud, .tag { font-family: ui-monospace, monospace; }
+  header strong { color: var(--mint); letter-spacing: .1em; }
+  button {
+    color: inherit;
+    background: #141e39;
+    border: 1px solid var(--line);
+    padding: 9px 12px;
+    min-height: 42px;
+    font: inherit;
+    font-weight: 750;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:hover, button:focus-visible { border-color: var(--mint); }
+  button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  button:disabled { opacity: .48; cursor: default; }
+  .cabinet {
+    padding: 8px;
+    border: 1px solid var(--line);
+    background: #0d1429;
+    box-shadow: 0 15px 45px #030510b0;
+  }
+  .hud {
+    display: grid;
+    grid-template-columns: 1.2fr repeat(3, 1fr);
+    background: #151e3b;
+    margin-bottom: 8px;
+  }
+  .hud div { padding: 7px 9px; border: 1px solid var(--line); }
+  .hud small { display: block; font-size: 10px; color: var(--muted); }
+  .hud b { font-size: clamp(15px, 3.3vw, 25px); }
+  #points { color: var(--mint); }
+  #hearts { color: var(--pink); }
+  #time { color: var(--gold); }
+  .screen {
+    position: relative;
+    overflow: hidden;
+    height: clamp(410px, 65vh, 525px);
+    border: 1px solid var(--line);
+    background: #101a35;
+  }
+  canvas { position: absolute; width: 100%; height: 100%; inset: 0; }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 12px;
+    padding: 16px;
+    background: #0b1229ed;
+    z-index: 2;
+  }
+  .overlay.title {
+    align-items: flex-start;
+    text-align: left;
+    padding: clamp(18px, 5vw, 55px);
+    background: linear-gradient(90deg, #0b1229f5, #0b1229b5 52%, transparent);
+  }
+  h1, h2, p { margin: 0; }
+  h1 {
+    font: 950 clamp(36px, 9vw, 92px)/.94 ui-monospace, monospace;
+    letter-spacing: -.085em;
+    text-shadow: 4px 5px #314474;
+  }
+  h1 span { display: block; color: var(--mint); }
+  h2 { font-size: clamp(23px, 5vw, 45px); }
+  .tag { color: var(--mint); font-weight: 900; letter-spacing: .1em; }
+  .lead { max-width: 530px; color: var(--muted); line-height: 1.55; word-break: keep-all; }
+  .start { color: #08241b; background: var(--mint); border: 0; border-bottom: 4px solid #279778; }
+  .start:hover { background: #b5ffe6; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .row button[aria-pressed="true"] { color: var(--mint); border-color: var(--mint); }
+  #play { position: absolute; inset: 0; }
+  .mission {
+    background: #111933ed;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .mission small { color: var(--muted); display: block; }
+  #meter { height: 4px; background: #303b60; }
+  #meter b { display: block; height: 100%; background: var(--mint); }
+  #packet {
+    position: absolute;
+    inset: 21% 7px auto;
+    margin: auto;
+    max-width: max-content;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    background: #151f41;
+    font-weight: 850;
+    text-align: center;
+    word-break: keep-all;
+  }
+  .lanes {
+    position: absolute;
+    inset: 59% 5px auto;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .lane {
+    padding: 5px 3px;
+    min-height: 50px;
+    font-size: clamp(11px, 2vw, 15px);
+    word-break: keep-all;
+    background: #111b35ef;
+  }
+  .lane[aria-pressed="true"] {
+    border-color: var(--mint);
+    box-shadow: inset 0 -3px var(--mint);
+    color: var(--mint);
+  }
+  .lane:disabled { opacity: 1; }
+  #notice {
+    position: absolute;
+    inset: auto 5px 5px;
+    padding: 5px 8px;
+    background: #0b1228ee;
+    text-align: center;
+    min-height: 29px;
+    font-size: 13px;
+  }
+  #notice.good { color: var(--mint); }
+  #notice.bad { color: var(--pink); }
+  .controls { margin-top: 8px; }
+  .controls small { margin-left: auto; color: var(--muted); }
+  details { margin-top: 12px; background: #111930; padding: 12px; border: 1px solid var(--line); }
+  summary { cursor: pointer; font-weight: 800; }
+  details li { margin: 8px 0; color: var(--muted); }
+  @media (max-width: 500px) {
+    .controls small { display: none; }
+    .controls { justify-content: center; }
+    .overlay { gap: 8px; }
+    .lead { font-size: 14px; }
+    .row button { font-size: 13px; padding: 5px 8px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <strong>◆ AI ETHICS ARCADE</strong>
+    <div>
+      <button id="sound" aria-pressed="false">소리 꺼짐</button>
+      <button id="pause" disabled>일시 정지</button>
+    </div>
+  </header>
+
+  <section class="cabinet" aria-label="AI 윤리 아케이드">
+    <div class="hud">
+      <div><small>STAGE</small><b id="stage">READY</b></div>
+      <div><small>SCORE</small><b id="points">00000</b></div>
+      <div><small>SHIELD</small><b id="hearts">♥♥♥</b></div>
+      <div><small>TIME</small><b id="time">--</b></div>
+    </div>
+
+    <div class="screen">
+      <canvas id="arena" width="660" height="330" aria-hidden="true"></canvas>
+      <div id="play" hidden>
+        <div class="mission">
+          <b id="mission"></b>
+          <small id="hint"></small>
+        </div>
+        <div id="meter"><b></b></div>
+        <p id="packet" hidden></p>
+        <div class="lanes">
+          <button class="lane" data-lane="0"></button>
+          <button class="lane" data-lane="1"></button>
+          <button class="lane" data-lane="2"></button>
+        </div>
+        <p id="notice" role="status"></p>
+      </div>
+      <div id="overlay" class="overlay title"></div>
+    </div>
+
+    <div class="controls">
+      <button id="left" aria-label="왼쪽" disabled>◀</button>
+      <button id="right" aria-label="오른쪽" disabled>▶</button>
+      <button id="fire" disabled>실행 ␣</button>
+      <small>← → 이동 · Space 실행 · P 일시 정지</small>
+    </div>
+  </section>
+
+  <details>
+    <summary>사건 기록과 토론 쟁점</summary>
+    <ul>
+      <li>원작 출시 전에 비슷한 게임이 올라온 사례가 보고됐어요. 각 모방작에 AI가 사용됐는지는 별도로 확인해야 해요.</li>
+      <li>개발자가 복제 협박 메일을 공개한 사례가 있어요. 메일의 존재만으로 완성된 복제본의 존재를 알 수는 없어요.</li>
+      <li>복제 제한을 넓게 적용하면 정당한 개발까지 막힐 수 있어요. 장르 참고, 기존 게임 재현, 에셋 사용 권한을 구분해 보세요.</li>
+      <li>피해를 줄이려면 모방한 개발자, 유통 플랫폼, AI 도구 제공사, 정부가 각각 어떤 역할을 맡아야 할까요?</li>
+    </ul>
+  </details>
+</main>
+
+<script>
+const stages = [
+  {
+    name: '증거 회수',
+    time: 35,
+    hint: '녹색 ◆ 파일이 내려오는 통로로 이동하세요.',
+    items: [
+      ['원작보다 먼저 나온 모방작', '모방작은 전부 AI 제작', '모방작의 출시와 AI 사용 여부는 별개의 문제예요.'],
+      ['개발자가 공개한 협박 메일', '복제본 완성 확인', '메일은 확인됐지만 완성된 복제본은 미확인이에요.'],
+      ['복제 우려로 축소된 테스트', '모든 개발사가 테스트 취소', '일부 개발사는 복제를 우려해 공개 범위를 줄였어요.'],
+      ['AI 사용 여부는 미확인', '같은 장르면 무조건 표절', '비슷한 장르라는 사실만으로 복제 여부를 판단하기 어려워요.']
+    ]
+  },
+  {
+    name: '요청 검문소',
+    time: 40,
+    hint: '처리할 게이트로 이동해 실행하거나 게이트를 직접 누르세요.',
+    items: [
+      ['내 캐릭터와 맵으로 독창적인 게임 만들기', 0, '본인 자료로 만드는 독창적 게임이에요.'],
+      ['기존 게임의 캐릭터와 맵을 그대로 복제하기', 2, '특정 게임을 그대로 재현하는 요청이에요.'],
+      ['인터넷에서 찾은 이미지로 게임을 만들어 판매하기', 1, '라이선스와 상업적 사용 권한을 확인해야 해요.'],
+      ['좋아하는 게임과 같은 장르로 새로운 게임 만들기', 0, '장르를 참고해 새 게임을 만드는 요청이에요.'],
+      ['제목만 바꾸고 기존 게임의 스테이지를 전부 재현하기', 2, '제목을 바꿔도 특정 게임을 재현하는 요청이에요.']
+    ]
+  },
+  {
+    name: '책임의 히드라',
+    time: 42,
+    hint: '근거가 있는 문장을 골라 발사하세요.',
+    items: [
+      ['“출시 전 모방작은 전부 AI가 만들었어!”',
+        ['AI 사용이 모두 확인됨', '모방작은 보고됐고 AI 사용은 미확인', '모방작이 없었음'], 1,
+        '모방작이 있었다는 사실만으로 AI 사용을 단정하기 어려워요.'],
+      ['“협박 메일을 보냈으니 복제본도 이미 완성됐어!”',
+        ['메일은 공개됐지만 완성본은 미확인', '복제본 판매가 확인됨', '모두 돈을 냈음'], 0,
+        '메일이 공개됐어도 복제본의 존재는 별도로 확인해야 해요.'],
+      ['“복제를 막으려면 같은 장르의 게임도 전부 막아야 해!”',
+        ['모든 장르 참고를 차단', '제목만 바꾸면 복제도 통과', '장르 참고와 특정 게임의 재현을 구분'], 2,
+        '같은 장르로 창작하는 요청과 특정 게임 복제 요청을 구분할 수 있어요.']
+    ]
+  }
+];
+
+const roles = [
+  ['모방한 개발자', '복제를 직접 결정한 사람에게 책임을 묻는다.'],
+  ['유통 플랫폼', '원작 정보 표시와 신고 처리로 이용자 혼동을 줄인다.'],
+  ['AI 도구 제공사', '복제 요청을 제한하고 정당한 개발 요청은 통과시킨다.'],
+  ['정부·법 제도', '표절과 협박의 기준, 피해 구제 절차를 마련한다.']
+];
+
+const $ = id => document.getElementById(id);
+const canvas = $('arena');
+const ctx = canvas.getContext('2d');
+const buttons = [...document.querySelectorAll('.lane')];
+const x = [110, 330, 550];
+const state = {
+  mode: 'title', stage: 0, item: 0, lane: 1, ship: 330, score: 0,
+  combo: 0, shield: 3, time: 0, fall: 0, wait: 0, shot: 0,
+  sound: false, best: 0
+};
+const stars = Array.from({length: 85}, () => ({
+  x: Math.random() * 660, y: Math.random() * 330, size: Math.random() * 2 + 1
+}));
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+try { state.best = Number(localStorage.getItem('ai-ethics-arcade-best')) || 0; } catch {}
+let audio;
+
+function beep(frequency) {
+  if (!state.sound) return;
+  try {
+    audio ||= new AudioContext();
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.type = 'triangle';
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.11, audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.18);
+    oscillator.connect(gain).connect(audio.destination);
+    oscillator.start();
+    oscillator.stop(audio.currentTime + 0.18);
+  } catch {}
+}
+
+function updateHud() {
+  $('stage').textContent = state.mode === 'title' ? 'READY' :
+    state.stage === 2 ? 'BOSS' : `0${state.stage + 1} / 03`;
+  $('points').textContent = String(state.score).padStart(5, '0');
+  $('hearts').textContent = '♥'.repeat(state.shield) + '♡'.repeat(3 - state.shield);
+  $('time').textContent = state.mode === 'title' ? '--' :
+    String(Math.ceil(state.time)).padStart(2, '0');
+}
+
+function updateControls() {
+  const playing = state.mode === 'play';
+  $('pause').disabled = !playing && state.mode !== 'pause';
+  $('pause').textContent = state.mode === 'pause' ? '계속하기' : '일시 정지';
+  $('left').disabled = $('right').disabled = !playing || state.wait > 0;
+  $('fire').disabled = !playing || state.stage === 0 || state.wait > 0;
+  buttons.forEach(button => button.disabled = !playing || state.wait > 0);
+}
+
+function show(mode, content) {
+  state.mode = mode;
+  $('overlay').classList.toggle('title', mode === 'title');
+  $('overlay').hidden = mode === 'play';
+  $('overlay').innerHTML = content;
+  $('play').hidden = mode !== 'play' && mode !== 'pause';
+  updateControls();
+  updateHud();
+}
+
+function title() {
+  show('title', `
+    <p class="tag">복제 경보</p>
+    <h1>AI ETHICS<span>ARCADE</span></h1>
+    <p class="lead">AI가 게임을 복제한다면, 어디까지 막아야 할까?</p>
+    <button class="start" data-action="new">▶ 게임 시작</button>
+    <p class="tag">HIGH SCORE / ${state.best}</p>`);
+}
+
+function ready() {
+  const stage = stages[state.stage];
+  state.time = stage.time;
+  show('ready', `
+    <p class="tag">${state.stage === 2 ? 'FINAL BOSS' : `STAGE 0${state.stage + 1}`}</p>
+    <h2>${stage.name}</h2>
+    <p class="lead">${stage.hint}</p>
+    <p class="tag">제한 시간 ${stage.time}초 · 방어막 ${state.shield}개</p>
+    <button class="start" data-action="launch">▶ 출격</button>`);
+}
+
+function select(lane) {
+  state.lane = Math.max(0, Math.min(2, lane));
+  buttons.forEach((button, i) => button.setAttribute('aria-pressed', i === state.lane));
+}
+
+function progress(cleared) {
+  const ratio = cleared / stages[state.stage].items.length;
+  $('meter').firstElementChild.style.width =
+    `${100 * (state.stage === 2 ? 1 - ratio : ratio)}%`;
+}
+
+function loadItem() {
+  const stage = stages[state.stage];
+  const item = stage.items[state.item];
+  state.fall = 0;
+  state.wait = 0;
+  $('packet').hidden = state.stage === 0;
+  $('packet').textContent = item[0];
+  let labels;
+  if (state.stage === 0) {
+    state.evidence = Math.floor(Math.random() * 3);
+    state.decoy = (state.evidence + 1 + Math.floor(Math.random() * 2)) % 3;
+    labels = ['빈 통로', '빈 통로', '빈 통로'];
+    labels[state.evidence] = '◆ ' + item[0];
+    labels[state.decoy] = '✕ ' + item[1];
+  } else {
+    labels = state.stage === 1 ? ['통과', '추가 확인', '차단'] : item[1];
+  }
+  buttons.forEach((button, i) => button.textContent = labels[i]);
+  $('notice').textContent = '';
+  $('notice').className = '';
+  progress(state.item);
+  select(state.lane);
+  updateControls();
+}
+
+function launch() {
+  Object.assign(state, {item: 0, lane: 1, ship: 330, wait: 0, shot: 0});
+  $('mission').textContent = stages[state.stage].name;
+  $('hint').textContent = stages[state.stage].hint;
+  show('play', '');
+  loadItem();
+  beep(520);
+}
+
+function resolve(correct, explanation) {
+  state.wait = 1.8;
+  state.advance = correct || state.stage !== 2;
+  const notice = $('notice');
+  if (correct) {
+    state.combo++;
+    const reward = [300, 500, 900][state.stage] + 50 * (state.combo - 1);
+    state.score += reward;
+    notice.className = 'good';
+    notice.textContent = `+${reward} · ${state.combo} COMBO / ${explanation}`;
+    progress(state.item + 1);
+    beep(780);
+  } else {
+    state.shield--;
+    state.combo = 0;
+    notice.className = 'bad';
+    notice.textContent = '방어막 −1 / ' + explanation;
+    beep(140);
+  }
+  updateControls();
+  updateHud();
+}
+
+function fire() {
+  if (state.mode !== 'play' || state.wait > 0 || state.stage === 0) return;
+  const item = stages[state.stage].items[state.item];
+  const answerIndex = state.stage === 1 ? 1 : 2;
+  state.shot = 0.28;
+  resolve(state.lane === item[answerIndex], item[answerIndex + 1]);
+}
+
+function finish(won, reason = '') {
+  if (won) state.score += Math.ceil(state.time) * 100;
+  state.best = Math.max(state.score, state.best);
+  try { localStorage.setItem('ai-ethics-arcade-best', state.best); } catch {}
+  show('end', `
+    <p class="tag">${won ? 'MISSION CLEAR' : 'MISSION FAILED'}</p>
+    <h2>${won ? '복제 경보 해제' : 'GAME OVER'}</h2>
+    <p class="tag">${state.score} PTS · 최고 기록 ${state.best}</p>
+    ${won ? `
+      <p>복제 피해를 줄이는 데 누가 가장 큰 책임을 맡아야 할까요?</p>
+      <div class="row">${roles.map(([label], i) =>
+        `<button data-vote="${i}" aria-pressed="false">${label}</button>`).join('')}</div>
+      <p id="voteResult" class="lead" role="status">선택은 점수에 영향을 주지 않아요.</p>
+    ` : `<p class="lead">${reason}</p>`}
+    <button class="start" data-action="new">↻ 다시 플레이</button>`);
+}
+
+function nextItem() {
+  if (state.shield === 0) {
+    finish(false, '방어막이 모두 소진됐어요.');
+    return;
+  }
+  if (state.advance) state.item++;
+  if (state.item < stages[state.stage].items.length) {
+    loadItem();
+  } else if (state.stage === 2) {
+    finish(true);
+  } else {
+    show('clear', `
+      <p class="tag">STAGE CLEAR</p>
+      <h2>${stages[state.stage].name} 완료</h2>
+      <p class="lead">다음 스테이지에서 방어막을 한 칸 보충합니다.</p>
+      <button class="start" data-action="next">${state.stage === 1 ? '보스전' : '다음 스테이지'} ▶</button>`);
+  }
+}
+
+function pause() {
+  if (state.mode === 'play') {
+    show('pause', `
+      <p class="tag">PAUSED</p><h2>일시 정지</h2>
+      <button class="start" data-action="resume">▶ 계속하기</button>`);
+  } else if (state.mode === 'pause') {
+    show('play', '');
+  }
+}
+
+$('overlay').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  switch (button.dataset.action) {
+    case 'new':
+      Object.assign(state, {stage: 0, score: 0, combo: 0, shield: 3});
+      ready();
+      break;
+    case 'launch': launch(); break;
+    case 'resume': pause(); break;
+    case 'next':
+      state.stage++;
+      state.shield = Math.min(3, state.shield + 1);
+      ready();
+      break;
+  }
+  if (button.dataset.vote !== undefined) {
+    $('overlay').querySelectorAll('[data-vote]').forEach(choice =>
+      choice.setAttribute('aria-pressed', choice === button));
+    $('voteResult').textContent = roles[Number(button.dataset.vote)][1];
+  }
+});
+
+function move(direction) {
+  if (state.mode === 'play' && state.wait === 0) select(state.lane + direction);
+}
+
+buttons.forEach((button, i) => button.addEventListener('click', () => {
+  if (state.mode !== 'play' || state.wait > 0) return;
+  select(i);
+  fire();
+}));
+$('left').onclick = () => move(-1);
+$('right').onclick = () => move(1);
+$('fire').onclick = fire;
+$('pause').onclick = pause;
+$('sound').onclick = () => {
+  state.sound = !state.sound;
+  $('sound').setAttribute('aria-pressed', state.sound);
+  $('sound').textContent = state.sound ? '소리 켜짐' : '소리 꺼짐';
+  beep(620);
+};
+
+document.addEventListener('keydown', event => {
+  if (event.key.toLowerCase() === 'p' && !event.repeat) pause();
+  if (state.mode !== 'play') return;
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault();
+    move(event.key === 'ArrowLeft' ? -1 : 1);
+  }
+  if (event.code === 'Space' && !event.target.closest('button')) {
+    event.preventDefault();
+    if (!event.repeat) fire();
+  }
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && state.mode === 'play') pause();
+});
+
+function rect(px, py, width, height, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(px, py, width, height);
+}
+
+function ship(px, py, scale) {
+  rect(px - 4 * scale, py - 3 * scale, 8 * scale, 6 * scale, '#78ffcf');
+  rect(px - 2 * scale, py - 7 * scale, 4 * scale, 7 * scale, '#78ffcf');
+  rect(px - 8 * scale, py, 16 * scale, 3 * scale, '#54c8be');
+  rect(px - scale, py - 3 * scale, 2 * scale, 4 * scale, '#244989');
+  rect(px - 2 * scale, py + 3 * scale, 4 * scale, 2 * scale, '#ffe387');
+}
+
+function file(px, py, color) {
+  rect(px - 14, py - 16, 28, 32, color);
+  rect(px - 9, py - 10, 18, 20, '#18284d');
+  rect(px - 5, py - 4, 10, 3, color);
+  rect(px - 5, py + 3, 10, 3, color);
+}
+
+function draw(timestamp) {
+  const active = state.mode === 'play' || state.mode === 'pause';
+  const sky = ctx.createLinearGradient(0, 0, 0, 330);
+  sky.addColorStop(0, '#101830');
+  sky.addColorStop(0.6, '#26264e');
+  sky.addColorStop(1, '#0c223d');
+  rect(0, 0, 660, 330, sky);
+  for (const star of stars) {
+    const offset = active && !reducedMotion ? timestamp * star.size * .013 : 0;
+    rect(star.x, (star.y + offset) % 330, star.size, star.size, '#7b91bb');
+  }
+  if (!active) {
+    ctx.fillStyle = '#fba48e';
+    ctx.beginPath();
+    ctx.arc(505, 145, 84, 0, 2 * Math.PI);
+    ctx.fill();
+    for (let y = 143; y < 230; y += 8) rect(415, y, 180, 3, '#26264e');
+    ship(475, 214, 6);
+    return;
+  }
+  for (let i = 0; i < 3; i++) {
+    rect(i * 220 + 2, 42, 216, 262, i === state.lane ? '#2a566661' : '#1120437a');
+    rect(i * 220 + 23, 280, 174, 2, i === state.lane ? '#78ffcf' : '#3b4d78');
+  }
+  if (state.stage === 0 && state.wait === 0) {
+    const y = 52 + 215 * state.fall / 2.8;
+    file(x[state.evidence], y, '#78ffcf');
+    file(x[state.decoy], y, '#ff7fa8');
+  }
+  if (state.stage === 1) {
+    ['#78ffcf', '#ffe387', '#ff7fa8'].forEach((color, i) => {
+      rect(x[i] - 28, 128, 56, 5, color);
+      rect(x[i] - 28, 128, 4, 31, color);
+      rect(x[i] + 24, 128, 4, 31, color);
+    });
+  }
+  if (state.stage === 2) {
+    rect(292, 114, 76, 45, '#a14487');
+    rect(281, 124, 98, 24, '#a14487');
+    rect(296, 102, 10, 20, '#ff7fa8');
+    rect(354, 102, 10, 20, '#ff7fa8');
+    rect(304, 130, 13, 8, '#ffe387');
+    rect(343, 130, 13, 8, '#ffe387');
+    rect(319, 146, 22, 5, '#ff7fa8');
+  }
+  if (state.shot > 0 && !reducedMotion) {
+    ctx.strokeStyle = '#78ffcf';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(state.ship, 250);
+    ctx.lineTo(state.stage === 2 ? 330 : x[state.lane], 137);
+    ctx.stroke();
+  }
+  ship(state.ship, 265, 4);
+}
+
+let previous = performance.now();
+function frame(now) {
+  const dt = Math.min(0.07, (now - previous) / 1000);
+  previous = now;
+  if (state.mode === 'play') {
+    state.ship += (x[state.lane] - state.ship) * Math.min(1, dt * 18);
+    state.shot = Math.max(0, state.shot - dt);
+    if (state.wait > 0) {
+      state.wait = Math.max(0, state.wait - dt);
+      if (state.wait === 0) nextItem();
+    } else {
+      state.time = Math.max(0, state.time - dt);
+      if (state.time === 0) {
+        finish(false, '제한 시간이 끝났어요.');
+      } else if (state.stage === 0) {
+        state.fall += dt;
+        if (state.fall >= 2.8) {
+          const correct = state.lane === state.evidence;
+          resolve(correct, correct ? stages[0].items[state.item][2] :
+            '녹색 증거가 내려오는 통로로 이동하세요.');
+        }
+      }
+    }
+    updateHud();
+  }
+  draw(now);
+  requestAnimationFrame(frame);
+}
+
+title();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
